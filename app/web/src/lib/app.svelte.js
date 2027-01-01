@@ -41,6 +41,7 @@ export const ui = $state({
   message: null,      // replaces the device, e.g. when there's no artwork
   mode: 'interact',
   frozen: false,
+  freezing: false,
   xray: false,
   xrayLevel: 'components',
   measurement: null,
@@ -786,6 +787,12 @@ export function onWindowKey(e) {
   // Letter shortcuts only while not typing into the simulator or a field.
   if (ui.mode === 'interact' && document.activeElement === rt.overlay) return;
   if (e.target.matches?.('input, textarea')) return;
+  if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.altKey && !e.shiftKey && canRefreshDesign()
+      && !e.target.closest?.('select, [contenteditable="true"]')) {
+    e.preventDefault();
+    refreshDesign();
+    return;
+  }
   if (e.key === 's' && ui.mode === 'annotate') toggleSdk();
   if (e.key === 'a') setMode('annotate');
   if (e.key === 'i') setMode('interact');
@@ -1324,11 +1331,9 @@ export async function setMode(mode) {
   syncView(); // in 3D, the host holds the screen while annotating
 
   if (mode === 'annotate') {
-    // Design Mode's annotations show in the inspector: its tab, and the
-    // inspector itself unless a narrow window put it away (not saved).
+    // Use Annotations next time the inspector opens; keep its visibility.
     ui.panels.tab = 'annotations';
     storage.set('inspector-tab', 'annotations');
-    if (!ui.panels.inspector && !crowdedOut.inspector) showPanel('inspector', true);
     await freeze();
   } else {
     thaw();
@@ -1344,8 +1349,26 @@ export async function setMode(mode) {
  * once, then the accessibility tree and SDK data, the pixel regions warmed
  * while those requests are out.
  */
-async function freeze() {
+async function freeze(refresh = false) {
   const epoch = ++freezeEpoch;
+  ui.freezing = true;
+  try {
+    await freezeNow(epoch, refresh);
+  } finally {
+    if (epoch === freezeEpoch) ui.freezing = false;
+  }
+}
+
+export function canRefreshDesign() {
+  return ui.mode === 'annotate' && ui.running && ui.frozen && !ui.freezing && !ui.xray && ui.review.state === 'live';
+}
+
+export async function refreshDesign() {
+  if (!canRefreshDesign()) return;
+  await freeze(true);
+}
+
+async function freezeNow(epoch, refresh) {
   clearXray();
   if (ui.review.state === 'review') return freezeReview();
   const was3D = is3D();
@@ -1354,12 +1377,17 @@ async function freeze() {
     fetch('/api/sdk').then((r) => (r.status === 200 ? r.json() : null)).catch(() => null),
   ]);
   // Freeze a copy: video frames belong to the decoder and must be closed soon.
-  const source = rt.frame;
-  rt.frame = null;
+  const source = refresh ? null : rt.frame;
+  if (source) rt.frame = null;
   // A 3D frame is the book, not the screen: freeze the screen itself.
-  const bitmap = was3D ? await requestStill() : await createImageBitmap(source);
-  source.close?.();
+  const bitmap = was3D || !source ? await requestStill() : await createImageBitmap(source);
+  source?.close?.();
+  if (epoch !== freezeEpoch || ui.mode !== 'annotate' || folding || (refresh && ui.xray)) {
+    bitmap?.close();
+    return;
+  }
   if (!bitmap) {
+    if (refresh) return flashStatus("Couldn't refresh the screen");
     ui.mode = 'interact';
     syncView();
     setStatus(ui.live ? '' : 'Connecting…');
@@ -1367,8 +1395,11 @@ async function freeze() {
   }
   // A stream below full resolution blurs small things together (a ring of
   // dots, a word and its icon), so ask for the screen at full size too.
-  const still = !was3D && bitmap.width < devicePixels().width ? requestStill() : Promise.resolve(null);
-  if (epoch !== freezeEpoch || ui.mode !== 'annotate' || folding) return bitmap.close(); // left annotate mode, or folding again, meanwhile
+  const still = source && !was3D && bitmap.width < devicePixels().width ? requestStill() : Promise.resolve(null);
+  if (refresh) {
+    closeComposer();
+    releaseFrozen();
+  }
   const f = (rt.frozen = {
     bitmap,
     tree: null,
@@ -1380,8 +1411,9 @@ async function freeze() {
   });
   if (!is3D()) paint(bitmap);
   ui.frozen = true;
-  setStatus('Freezing…');
+  setStatus(refresh ? 'Refreshing…' : 'Freezing…');
   await new Promise(requestAnimationFrame); // let the frozen frame paint first
+  if (rt.frozen !== f) { (await still)?.close(); return; }
   f.pixels = sampler(bitmap, f.points.width, f.points.height);
   warm(f.pixels);
   // The full-size still replaces the frame: what's read, drawn and saved.
@@ -1447,15 +1479,20 @@ function withinCover(tree, cover) {
 /** Lets the screen go live again, Design Mode's boxes and markers cleared. */
 function thaw() {
   freezeEpoch++;
+  ui.freezing = false;
   ui.xray = false;
   clearXray();
+  releaseFrozen();
+  send({ type: 'snapshot' });
+}
+
+function releaseFrozen() {
   rt.frozen?.bitmap.close?.();
   rt.frozen = null;
   ui.frozen = false;
   ui.sdkAvailable = false;
   clearLayer('.hl, .hl-label, .sel, .marker');
   rt.hover = null;
-  send({ type: 'snapshot' });
 }
 
 /** SDK on/off, to compare exact view data with the pixel fallback on the same frame. */
