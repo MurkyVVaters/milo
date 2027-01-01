@@ -39,6 +39,8 @@ For UI development, keep the host running and use `pnpm dev` in another terminal
 4. Write your note and press Return.
 5. Press Esc to clear the selection, then Esc again to return to the live app.
 
+If the simulator changes while you are in Design Mode, press **R** or choose **Refresh Screen**. Milo reloads the image and its accessibility tree. Saved annotations stay; a successful refresh clears the current selection and any unsent note.
+
 Each annotation includes element details, search hints, a screenshot of the full screen, and a close-up. An SDK is optional; Milo reads the simulator's accessibility tree by default.
 
 The controls below the device include screenshots, MP4 recording, Home, and rotation. Use **⌘S** for a screenshot and **⌘R** to toggle recording.
