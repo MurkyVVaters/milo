@@ -1,5 +1,9 @@
 // Modified for Milo.
+#if os(Linux)
+import COpenSSL
+#else
 import CryptoKit
+#endif
 import Foundation
 
 /// A small HTTP/1.1 server with WebSocket upgrade. Loopback only. One request per connection (`Connection: close`), which
@@ -210,7 +214,16 @@ final class HTTPServer: @unchecked Sendable {
                 send(.text("upgrade failed", status: 400), on: connection, headOnly: false)
                 return
             }
-            let accept = Data(Insecure.SHA1.hash(data: Data((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").utf8))).base64EncodedString()
+            let challenge = Data((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").utf8)
+            #if os(Linux)
+            var digest = [UInt8](repeating: 0, count: Int(SHA_DIGEST_LENGTH))
+            challenge.withUnsafeBytes { bytes in
+                _ = SHA1(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &digest)
+            }
+            let accept = Data(digest).base64EncodedString()
+            #else
+            let accept = Data(Insecure.SHA1.hash(data: challenge)).base64EncodedString()
+            #endif
             let head = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(accept)\r\n\r\n"
             connection.send(Data(head.utf8))
             session(WebSocket(connection: connection, queue: queue))

@@ -17,7 +17,7 @@ Milo puts your simulator, visual feedback, screenshots, and recordings in one wo
 
 ## Get started
 
-You need an Apple Silicon Mac, Xcode 26 or later, Node.js, and [pnpm](https://pnpm.io). The native host targets macOS 15 or later.
+On macOS, you need an Apple Silicon Mac, Xcode 26 or later, Node.js, and [pnpm](https://pnpm.io). The native host targets macOS 15 or later.
 
 ```sh
 git clone https://github.com/MurkyVVaters/milo.git
@@ -30,6 +30,12 @@ pnpm start
 Open [localhost:38470](http://localhost:38470), choose a simulator, and press **Start** if it is stopped.
 
 For UI development, keep the host running and use `pnpm dev` in another terminal to enable hot reload.
+
+### Linux with x86Sim
+
+On x86-64 Linux, set up a phone with [agent-sim](https://github.com/Developing-Gamer/agent-sim) and [x86Sim](https://github.com/x86sim/x86sim). Install Swift 6.4, Node.js, pnpm and the host libraries (Ubuntu: `sudo apt install libturbojpeg libavcodec-dev libavutil-dev libswscale-dev libssl-dev`). Then use the same clone, build and start commands above.
+
+Milo can display, control and annotate those phones. It streams H.264 or HEVC with VA-API when available and falls back to CPU encoding; JPEG is also available. Use agent-sim to create, rename or remove phones. iPhone Duo and text-size controls require macOS.
 
 ## Give visual feedback
 

@@ -5,8 +5,7 @@ Milo runs an iOS simulator in the browser and sends visual annotations to a codi
 
 ## Requirements
 
-- An Apple Silicon Mac running macOS 15 or later.
-- Xcode 26 or later, with an iOS simulator runtime installed.
+- An Apple Silicon Mac running macOS 15 or later with Xcode 26+ and an iOS simulator runtime, or an [x86-64 Linux host configured for x86Sim](README.md#linux-with-x86sim).
 - Node.js and pnpm.
 
 ## Build and launch
