@@ -1,7 +1,7 @@
 <script>
   import {
     ui, toggleXray, xrayUnavailable, setMode, setZoom, zoomIn, zoomOut, isFit, togglePanel, toggleFocus,
-    copyPending, clearDone, saveScreenshot, pressButton, pressAppSwitcher, pressHome,
+    copyPending, clearDone, canRefreshDesign, refreshDesign, saveScreenshot, pressButton, pressAppSwitcher, pressHome,
     startDevice, shutdownDevice, restartDevice, copyScreen, toggleRecording, toggleReviewPanel, rotateBy, feature,
   } from '../lib/app.svelte.js';
   import { icon } from '../lib/icons.js';
@@ -71,6 +71,9 @@
       [
         { label: 'Interact', icon: 'pointer', run: () => setMode('interact'), disabled: off, keys: 'KeyI' },
         { label: ui.mode === 'annotate' ? 'Leave Design Mode' : 'Design Mode', icon: 'annotate', run: () => setMode(ui.mode === 'annotate' ? 'interact' : 'annotate'), disabled: off, keys: 'shift+meta+KeyD' },
+        ...(ui.mode === 'annotate' && !ui.xray && ui.review.state === 'live'
+          ? [{ label: 'Refresh Screen', icon: 'refresh', run: refreshDesign, disabled: !canRefreshDesign(), keys: 'KeyR' }]
+          : []),
       ],
       [
         { label: 'Zoom In', icon: 'zoom-in', run: zoomIn, keys: 'meta+Equal' },
@@ -122,6 +125,13 @@
         {@html icon('xray')}<span class="mode-label"><span>X-Ray</span></span>
       </TooltipButton>
     </div>
+    {#if ui.mode === 'annotate' && !ui.xray && ui.review.state === 'live'}
+      <div class="pill">
+        <TooltipButton id="design-refresh" label="Refresh Screen" keys="KeyR" disabled={!canRefreshDesign()} onclick={refreshDesign}>
+          {@html icon('refresh')}
+        </TooltipButton>
+      </div>
+    {/if}
     <div class="pill" role="group" aria-label="Zoom">
       <TooltipButton id="zoom-out" label="Zoom out" keys="meta+Minus" data-icon="zoom-out" onclick={zoomOut}>{@html icon('zoom-out')}</TooltipButton>
       <TooltipButton
